@@ -1,3 +1,4 @@
+%require "3.0"
 %{
 /*
    +----------------------------------------------------------------------+
@@ -280,7 +281,10 @@ ZEND_API int zend_parse_ini_string(char *str, zend_bool unbuffered_errors, int s
 %}
 
 %expect 0
-%pure-parser
+%define api.prefix {ini_}
+%define api.pure full
+%define api.value.type {zval}
+%define parse.error verbose
 
 %token TC_SECTION
 %token TC_RAW
