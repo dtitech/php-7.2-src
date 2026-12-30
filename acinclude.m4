@@ -303,7 +303,7 @@ AC_MSG_CHECKING([if compiler supports -R])
 AC_CACHE_VAL(php_cv_cc_dashr,[
   SAVE_LIBS=$LIBS
   LIBS="-R /usr/$PHP_LIBDIR $LIBS"
-  AC_LINK_IFELSE([AC_LANG_PROGRAM([], [])],[php_cv_cc_dashr=yes],[php_cv_cc_dashr=no])
+  AC_LINK_IFELSE([AC_LANG_PROGRAM()],[php_cv_cc_dashr=yes],[php_cv_cc_dashr=no])
   LIBS=$SAVE_LIBS])
 AC_MSG_RESULT([$php_cv_cc_dashr])
 if test $php_cv_cc_dashr = "yes"; then
@@ -313,7 +313,7 @@ else
   AC_CACHE_VAL(php_cv_cc_rpath,[
     SAVE_LIBS=$LIBS
     LIBS="-Wl,-rpath,/usr/$PHP_LIBDIR $LIBS"
-    AC_LINK_IFELSE([AC_LANG_PROGRAM([], [])],[php_cv_cc_rpath=yes],[php_cv_cc_rpath=no])
+    AC_LINK_IFELSE([AC_LANG_PROGRAM()],[php_cv_cc_rpath=yes],[php_cv_cc_rpath=no])
     LIBS=$SAVE_LIBS])
   AC_MSG_RESULT([$php_cv_cc_rpath])
   if test $php_cv_cc_rpath = "yes"; then
@@ -1062,33 +1062,26 @@ AC_DEFUN([_PHP_CHECK_SIZEOF], [
     LIBS=
     old_LDFLAGS=$LDFLAGS
     LDFLAGS=
-    AC_TRY_RUN([#include <stdio.h>
-#if STDC_HEADERS
+    AC_RUN_IFELSE([AC_LANG_SOURCE([#include <stdio.h>
 #include <stdlib.h>
 #include <stddef.h>
-#endif
-#ifdef HAVE_INTTYPES_H
 #include <inttypes.h>
-#endif
 #ifdef HAVE_UNISTD_H
 #include <unistd.h>
 #endif
 $3
 
-int main()
+int main(void)
 {
-	FILE *fp = fopen("conftestval", "w");
-	if (!fp) return(1);
-	fprintf(fp, "%d\n", sizeof($1));
-	return(0);
+  FILE *fp = fopen("conftestval", "w");
+  if (!fp) return(1);
+  fprintf(fp, "%d\n", sizeof($1));
+  return(0);
 }
-  ], [
-    eval $php_cache_value=`cat conftestval`
-  ], [
-    eval $php_cache_value=0
-  ], [
-    ifelse([$2],,[eval $php_cache_value=0], [eval $php_cache_value=$2])
-])
+    ])],
+    [eval $php_cache_value=$(cat conftestval)],
+    [eval $php_cache_value=0],
+    [ifelse([$2],,[eval $php_cache_value=0], [eval $php_cache_value=$2])])
   LDFLAGS=$old_LDFLAGS
   LIBS=$old_LIBS
 ])
@@ -1104,8 +1097,10 @@ dnl
 AC_DEFUN([PHP_CHECK_SIZEOF], [
   AC_MSG_CHECKING([size of $1])
   _PHP_CHECK_SIZEOF($1, $2, $3, [
-    AC_DEFINE_UNQUOTED([SIZEOF_]translit($1,a-z,A-Z_), [$]php_cv_sizeof_[]$1, [Size of $1])
-    AC_DEFINE_UNQUOTED([HAVE_]translit($1,a-z,A-Z_), 1, [Whether $1 is available])
+    AC_DEFINE_UNQUOTED([SIZEOF_]translit($1,a-z,A-Z_), [$]php_cv_sizeof_[]$1,
+      [The size of '$1', as computed by sizeof.])
+    AC_DEFINE_UNQUOTED([HAVE_]translit($1,a-z,A-Z_), [1],
+      [Define to 1 if the system has the type '$1'.])
   ])
   AC_MSG_RESULT([[$][php_cv_sizeof_]translit($1, ,_)])
 ])
@@ -1157,10 +1152,10 @@ dnl Type can be: irix, hpux or POSIX
 dnl
 AC_DEFUN([PHP_TIME_R_TYPE],[
 AC_CACHE_CHECK(for type of reentrant time-related functions, ac_cv_time_r_type,[
-AC_TRY_RUN([
+AC_RUN_IFELSE([AC_LANG_SOURCE([[
 #include <time.h>
 
-main() {
+int main() {
 char buf[27];
 struct tm t;
 time_t old = 0;
@@ -1171,12 +1166,13 @@ r = (int) asctime_r(&t, buf, 26);
 if (r == s && s == 0) return (0);
 return (1);
 }
-],[
+  ]])],[
   ac_cv_time_r_type=hpux
-],[
-  AC_TRY_RUN([
+  ],[
+  AC_RUN_IFELSE([AC_LANG_SOURCE([[
 #include <time.h>
-main() {
+
+int main() {
   struct tm t, *s;
   time_t old = 0;
   char buf[27], *p;
@@ -1186,16 +1182,11 @@ main() {
   if (p == buf && s == &t) return (0);
   return (1);
 }
-  ],[
-    ac_cv_time_r_type=irix
-  ],[
-    ac_cv_time_r_type=POSIX
-  ],[
-    ac_cv_time_r_type=POSIX
-  ])
-],[
-  ac_cv_time_r_type=POSIX
-])
+  ]])],
+  [ac_cv_time_r_type=irix],
+  [ac_cv_time_r_type=POSIX],
+  [ac_cv_time_r_type=POSIX])],
+  [ac_cv_time_r_type=POSIX])
 ])
   case $ac_cv_time_r_type in
   hpux[)] AC_DEFINE(PHP_HPUX_TIME_R,1,[Whether you have HP-UX 10.x]) ;;
@@ -1207,13 +1198,15 @@ dnl
 dnl PHP_DOES_PWRITE_WORK
 dnl internal
 AC_DEFUN([PHP_DOES_PWRITE_WORK],[
-  AC_TRY_RUN([
+  AC_RUN_IFELSE([AC_LANG_SOURCE([
+#include <stdlib.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <errno.h>
 $1
+
     int main() {
     int fd = open("conftest_in", O_WRONLY|O_CREAT, 0600);
 
@@ -1224,26 +1217,25 @@ $1
     return 0;
     }
 
-  ],[
-    ac_cv_pwrite=yes
-  ],[
-    ac_cv_pwrite=no
-  ],[
-    ac_cv_pwrite=no
-  ])
+  ])],
+  [ac_cv_pwrite=yes],
+  [ac_cv_pwrite=no],
+  [ac_cv_pwrite=no])
 ])
 
 dnl PHP_DOES_PREAD_WORK
 dnl internal
 AC_DEFUN([PHP_DOES_PREAD_WORK],[
   echo test > conftest_in
-  AC_TRY_RUN([
+  AC_RUN_IFELSE([AC_LANG_SOURCE([[
+#include <stdlib.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <errno.h>
 $1
+
     int main() {
     char buf[3];
     int fd = open("conftest_in", O_RDONLY);
@@ -1253,13 +1245,10 @@ $1
     if (pread(fd, buf, 2, -1) != -1 || errno != EINVAL) return 1;
     return 0;
     }
-  ],[
-    ac_cv_pread=yes
-  ],[
-    ac_cv_pread=no
-  ],[
-    ac_cv_pread=no
-  ])
+  ]])],
+  [ac_cv_pread=yes],
+  [ac_cv_pread=no],
+  [ac_cv_pread=no])
   rm -f conftest_in
 ])
 
@@ -1312,27 +1301,27 @@ dnl PHP_MISSING_TIME_R_DECL
 dnl
 AC_DEFUN([PHP_MISSING_TIME_R_DECL],[
   AC_MSG_CHECKING([for missing declarations of reentrant functions])
-  AC_TRY_COMPILE([#include <time.h>],[struct tm *(*func)() = localtime_r],[
+  AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <time.h>]],[[struct tm *(*func)() = localtime_r]])],[
     :
   ],[
     AC_DEFINE(MISSING_LOCALTIME_R_DECL,1,[Whether localtime_r is declared])
   ])
-  AC_TRY_COMPILE([#include <time.h>],[struct tm *(*func)() = gmtime_r],[
+  AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <time.h>]],[[struct tm *(*func)() = gmtime_r]])],[
     :
   ],[
     AC_DEFINE(MISSING_GMTIME_R_DECL,1,[Whether gmtime_r is declared])
   ])
-  AC_TRY_COMPILE([#include <time.h>],[char *(*func)() = asctime_r],[
+  AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <time.h>]],[[char *(*func)() = asctime_r]])],[
     :
   ],[
     AC_DEFINE(MISSING_ASCTIME_R_DECL,1,[Whether asctime_r is declared])
   ])
-  AC_TRY_COMPILE([#include <time.h>],[char *(*func)() = ctime_r],[
+  AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <time.h>]],[[char *(*func)() = ctime_r]])],[
     :
   ],[
     AC_DEFINE(MISSING_CTIME_R_DECL,1,[Whether ctime_r is declared])
   ])
-  AC_TRY_COMPILE([#include <string.h>],[char *(*func)() = strtok_r],[
+  AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <string.h>]],[[char *(*func)() = strtok_r]])],[
     :
   ],[
     AC_DEFINE(MISSING_STRTOK_R_DECL,1,[Whether strtok_r is declared])
@@ -1347,12 +1336,12 @@ AC_DEFUN([PHP_READDIR_R_TYPE],[
   dnl HAVE_READDIR_R is also defined by libmysql
   AC_CHECK_FUNC(readdir_r,ac_cv_func_readdir_r=yes,ac_cv_func_readdir=no)
   if test "$ac_cv_func_readdir_r" = "yes"; then
-  AC_CACHE_CHECK(for type of readdir_r, ac_cv_what_readdir_r,[
-    AC_TRY_RUN([
+  AC_CACHE_CHECK([for type of readdir_r], ac_cv_what_readdir_r, [
+    AC_RUN_IFELSE([AC_LANG_SOURCE([[
 #define _REENTRANT
+#include <stdlib.h>
 #include <sys/types.h>
 #include <dirent.h>
-#include <unistd.h>
 
 #ifndef PATH_MAX
 #define PATH_MAX 1024
@@ -1367,35 +1356,32 @@ int main() {
   if (!dir)
     return 1;
   if (readdir_r(dir, (struct dirent *) entry, &pentry) == 0) {
-    close(dir);
+    closedir(dir);
     return 0;
   }
-  close(dir);
+  closedir(dir);
   return 1;
 }
-    ],[
-      ac_cv_what_readdir_r=POSIX
-    ],[
-      AC_TRY_CPP([
+    ]])],
+    [ac_cv_what_readdir_r=POSIX],
+    [
+      AC_PREPROC_IFELSE([AC_LANG_PROGRAM([[
 #define _REENTRANT
 #include <sys/types.h>
 #include <dirent.h>
 int readdir_r(DIR *, struct dirent *);
-        ],[
-          ac_cv_what_readdir_r=old-style
-        ],[
-          ac_cv_what_readdir_r=none
-      ])
-    ],[
-      ac_cv_what_readdir_r=none
-   ])
+      ]],[])],
+      [ac_cv_what_readdir_r=old-style],
+      [ac_cv_what_readdir_r=none])
+    ],
+    [ac_cv_what_readdir_r=none])
   ])
-    case $ac_cv_what_readdir_r in
+  case $ac_cv_what_readdir_r in
     POSIX)
       AC_DEFINE(HAVE_POSIX_READDIR_R,1,[whether you have POSIX readdir_r]);;
     old-style)
       AC_DEFINE(HAVE_OLD_READDIR_R,1,[whether you have old-style readdir_r]);;
-    esac
+  esac
   fi
 ])
 
@@ -1403,55 +1389,57 @@ dnl
 dnl PHP_TM_GMTOFF
 dnl
 AC_DEFUN([PHP_TM_GMTOFF],[
-AC_CACHE_CHECK([for tm_gmtoff in struct tm], ac_cv_struct_tm_gmtoff,
-[AC_TRY_COMPILE([#include <sys/types.h>
-#include <$ac_cv_struct_tm>], [struct tm tm; tm.tm_gmtoff;],
-  ac_cv_struct_tm_gmtoff=yes, ac_cv_struct_tm_gmtoff=no)])
-
-if test "$ac_cv_struct_tm_gmtoff" = yes; then
-  AC_DEFINE(HAVE_TM_GMTOFF,1,[whether you have tm_gmtoff in struct tm])
-fi
+  AC_CACHE_CHECK([for tm_gmtoff in struct tm], ac_cv_struct_tm_gmtoff, [
+    AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
+#include <sys/types.h>
+#include <$ac_cv_struct_tm>
+    ]],
+      [[struct tm tm; tm.tm_gmtoff;]]
+    )],
+      [ac_cv_struct_tm_gmtoff=yes],
+      [ac_cv_struct_tm_gmtoff=no])
+    ])
+  if test "$ac_cv_struct_tm_gmtoff" = yes; then
+    AC_DEFINE(HAVE_TM_GMTOFF,1,[whether you have tm_gmtoff in struct tm])
+  fi
 ])
 
 dnl
 dnl PHP_STRUCT_FLOCK
 dnl
 AC_DEFUN([PHP_STRUCT_FLOCK],[
-AC_CACHE_CHECK(for struct flock,ac_cv_struct_flock,
-    AC_TRY_COMPILE([
+  AC_CACHE_CHECK(for struct flock,ac_cv_struct_flock, [
+    AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
 #include <unistd.h>
 #include <fcntl.h>
-        ],
-        [struct flock x;],
-        [
-          ac_cv_struct_flock=yes
-        ],[
-          ac_cv_struct_flock=no
-        ])
-)
-if test "$ac_cv_struct_flock" = "yes" ; then
+    ]],
+      [[struct flock x;]]
+    )],
+    [ac_cv_struct_flock=yes],
+    [ac_cv_struct_flock=no])
+  ])
+  if test "$ac_cv_struct_flock" = "yes" ; then
     AC_DEFINE(HAVE_STRUCT_FLOCK, 1,[whether you have struct flock])
-fi
+  fi
 ])
 
 dnl
 dnl PHP_SOCKLEN_T
 dnl
 AC_DEFUN([PHP_SOCKLEN_T],[
-AC_CACHE_CHECK(for socklen_t,ac_cv_socklen_t,
-  AC_TRY_COMPILE([
+  AC_CACHE_CHECK(for socklen_t,ac_cv_socklen_t, [
+    AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
 #include <sys/types.h>
 #include <sys/socket.h>
-],[
-socklen_t x;
-],[
-  ac_cv_socklen_t=yes
-],[
-  ac_cv_socklen_t=no
-]))
-if test "$ac_cv_socklen_t" = "yes"; then
-  AC_DEFINE(HAVE_SOCKLEN_T, 1, [Whether you have socklen_t])
-fi
+    ]],
+      [[socklen_t x;]])
+    ],
+    [ac_cv_socklen_t=yes],
+    [ac_cv_socklen_t=no])
+  ])
+  if test "$ac_cv_socklen_t" = "yes"; then
+    AC_DEFINE(HAVE_SOCKLEN_T, 1, [Whether you have socklen_t])
+  fi
 ])
 
 dnl
@@ -1461,7 +1449,7 @@ dnl See if we have broken header files like SunOS has.
 dnl
 AC_DEFUN([PHP_MISSING_FCLOSE_DECL],[
   AC_MSG_CHECKING([for fclose declaration])
-  AC_TRY_COMPILE([#include <stdio.h>],[int (*func)() = fclose],[
+  AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <stdio.h>]],[[int (*func)() = fclose]])],[
     AC_DEFINE(MISSING_FCLOSE_DECL,0,[ ])
     AC_MSG_RESULT([ok])
   ],[
@@ -1477,13 +1465,15 @@ dnl Check for broken sprintf(), C99 conformance
 dnl
 AC_DEFUN([PHP_AC_BROKEN_SPRINTF],[
   AC_CACHE_CHECK(whether sprintf is broken, ac_cv_broken_sprintf,[
-    AC_TRY_RUN([main() {char buf[20];exit(sprintf(buf,"testing 123")!=11); }],[
-      ac_cv_broken_sprintf=no
-    ],[
-      ac_cv_broken_sprintf=yes
-    ],[
-      ac_cv_broken_sprintf=no
-    ])
+    AC_RUN_IFELSE([AC_LANG_PROGRAM([[
+#include <stdlib.h>
+#include <stdio.h>
+    ]],[[
+char buf[20]; exit(sprintf(buf,"testing 123")!=11)
+    ]])],
+    [ac_cv_broken_sprintf=no],
+    [ac_cv_broken_sprintf=yes],
+    [ac_cv_broken_sprintf=no])
   ])
   if test "$ac_cv_broken_sprintf" = "yes"; then
     AC_DEFINE(PHP_BROKEN_SPRINTF, 1, [Whether sprintf is C99 conform])
@@ -1499,28 +1489,29 @@ dnl Check for broken snprintf(), C99 conformance
 dnl
 AC_DEFUN([PHP_AC_BROKEN_SNPRINTF],[
   AC_CACHE_CHECK(whether snprintf is broken, ac_cv_broken_snprintf,[
-    AC_TRY_RUN([
+    AC_RUN_IFELSE([AC_LANG_SOURCE([[
+#include <stdlib.h>
+#include <stdio.h>
+
+#ifndef NULL
 #define NULL (0L)
-main() {
-  char buf[20];
-  int res = 0;
-  res = res || (snprintf(buf, 2, "marcus") != 6);
-  res = res || (buf[1] != '\0');
-  /* Implementations may consider this as an encoding error */
-  snprintf(buf, 0, "boerger");
-  /* However, they MUST ignore the pointer */
-  res = res || (buf[0] != 'm');
-  res = res || (snprintf(NULL, 0, "boerger") != 7);
-  res = res || (snprintf(buf, sizeof(buf), "%f", 0.12345678) != 8);
-  exit(res);
-}
-    ],[
-      ac_cv_broken_snprintf=no
-    ],[
-      ac_cv_broken_snprintf=yes
-    ],[
-      ac_cv_broken_snprintf=no
-    ])
+#endif
+
+char buf[20];
+int res = 0;
+res = res || (snprintf(buf, 2, "marcus") != 6); 
+res = res || (buf[1] != '\0');
+/* Implementations may consider this as an encoding error */
+snprintf(buf, 0, "boerger");
+/* However, they MUST ignore the pointer */
+res = res || (buf[0] != 'm');
+res = res || (snprintf(NULL, 0, "boerger") != 7);
+res = res || (snprintf(buf, sizeof(buf), "%f", 0.12345678) != 8);
+exit(res)
+    ]])],
+    [ac_cv_broken_snprintf=no],
+    [ac_cv_broken_snprintf=yes],
+    [ac_cv_broken_snprintf=no])
   ])
   if test "$ac_cv_broken_snprintf" = "yes"; then
     AC_DEFINE(PHP_BROKEN_SNPRINTF, 1, [Whether snprintf is C99 conform])
@@ -1611,20 +1602,28 @@ dnl
 AC_DEFUN([PHP_SOCKADDR_CHECKS], [
   dnl Check for struct sockaddr_storage exists
   AC_CACHE_CHECK([for struct sockaddr_storage], ac_cv_sockaddr_storage,
-    [AC_TRY_COMPILE([#include <sys/types.h>
-#include <sys/socket.h>],
-    [struct sockaddr_storage s; s],
-    [ac_cv_sockaddr_storage=yes], [ac_cv_sockaddr_storage=no])
+    [AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
+#include <sys/types.h>
+#include <sys/socket.h>
+    ]],
+      [[struct sockaddr_storage s; s]]
+    )],
+    [ac_cv_sockaddr_storage=yes],
+    [ac_cv_sockaddr_storage=no])
   ])
   if test "$ac_cv_sockaddr_storage" = "yes"; then
     AC_DEFINE(HAVE_SOCKADDR_STORAGE, 1, [Whether you have struct sockaddr_storage])
   fi
   dnl Check if field sa_len exists in struct sockaddr
   AC_CACHE_CHECK([for field sa_len in struct sockaddr],ac_cv_sockaddr_sa_len,[
-    AC_TRY_COMPILE([#include <sys/types.h>
-#include <sys/socket.h>],
-    [static struct sockaddr sa; int n = (int) sa.sa_len; return n;],
-    [ac_cv_sockaddr_sa_len=yes], [ac_cv_sockaddr_sa_len=no])
+    AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
+#include <sys/types.h>
+#include <sys/socket.h>
+    ]],
+      [[static struct sockaddr sa; int n = (int) sa.sa_len; return n;]]
+    )],
+    [ac_cv_sockaddr_sa_len=yes],
+    [ac_cv_sockaddr_sa_len=no])
   ])
   if test "$ac_cv_sockaddr_sa_len" = "yes"; then
     AC_DEFINE(HAVE_SOCKADDR_SA_LEN, 1, [Whether struct sockaddr has field sa_len])
@@ -1636,19 +1635,18 @@ dnl PHP_DECLARED_TIMEZONE
 dnl
 AC_DEFUN([PHP_DECLARED_TIMEZONE],[
   AC_CACHE_CHECK(for declared timezone, ac_cv_declared_timezone,[
-    AC_TRY_COMPILE([
+    AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
 #include <sys/types.h>
 #include <time.h>
 #ifdef HAVE_SYS_TIME_H
 #include <sys/time.h>
 #endif
-],[
-    time_t foo = (time_t) timezone;
-],[
-  ac_cv_declared_timezone=yes
-],[
-  ac_cv_declared_timezone=no
-])])
+    ]],
+      [[time_t foo = (time_t) timezone;]]
+    )],
+    [ac_cv_declared_timezone=yes],
+    [ac_cv_declared_timezone=no])
+  ])
   if test "$ac_cv_declared_timezone" = "yes"; then
     AC_DEFINE(HAVE_DECLARED_TIMEZONE, 1, [Whether system headers declare timezone])
   fi
@@ -1659,17 +1657,15 @@ dnl PHP_EBCDIC
 dnl
 AC_DEFUN([PHP_EBCDIC], [
   AC_CACHE_CHECK([whether system uses EBCDIC],ac_cv_ebcdic,[
-  AC_TRY_RUN( [
+    AC_RUN_IFELSE([AC_LANG_SOURCE([[
 int main(void) {
   return (unsigned char)'A' != (unsigned char)0xC1;
 }
-],[
-  ac_cv_ebcdic=yes
-],[
-  ac_cv_ebcdic=no
-],[
-  ac_cv_ebcdic=no
-])])
+    ]])],
+    [ac_cv_ebcdic=yes],
+    [ac_cv_ebcdic=no],
+    [ac_cv_ebcdic=no])
+  ])
   if test "$ac_cv_ebcdic" = "yes"; then
     AC_DEFINE(CHARSET_EBCDIC,1, [Define if system uses EBCDIC])
   fi
@@ -1699,9 +1695,13 @@ dnl
 AC_DEFUN([PHP_BROKEN_GLIBC_FOPEN_APPEND], [
   AC_MSG_CHECKING([for broken libc stdio])
   AC_CACHE_VAL(_cv_have_broken_glibc_fopen_append,[
-  AC_TRY_RUN([
+    AC_RUN_IFELSE([AC_LANG_SOURCE([[
+#include <stdlib.h>
 #include <stdio.h>
+#if HAVE_UNISTD_H
 #include <unistd.h>
+#endif
+
 int main(int argc, char *argv[])
 {
   FILE *fp;
@@ -1721,22 +1721,24 @@ int main(int argc, char *argv[])
   fclose(fp);
   unlink(filename);
   if (position == 0)
-  return 1;
+    return 1;
   return 0;
 }
-],
-[_cv_have_broken_glibc_fopen_append=no],
-[_cv_have_broken_glibc_fopen_append=yes ],
-AC_TRY_COMPILE([
+    ]])],
+    [_cv_have_broken_glibc_fopen_append=no],
+    [_cv_have_broken_glibc_fopen_append=yes],
+    [
+      AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
 #include <features.h>
-],[
+      ]],[[
 #if !__GLIBC_PREREQ(2,2)
 choke me
 #endif
-],
-[_cv_have_broken_glibc_fopen_append=yes],
-[_cv_have_broken_glibc_fopen_append=no ])
-)])
+      ]])],
+      [_cv_have_broken_glibc_fopen_append=yes],
+      [_cv_have_broken_glibc_fopen_append=no])
+    ])
+  ])
 
   if test "$_cv_have_broken_glibc_fopen_append" = "yes"; then
     AC_MSG_RESULT(yes)
@@ -1756,18 +1758,22 @@ AC_DEFUN([PHP_FOPENCOOKIE], [
 dnl this comes in two flavors:
 dnl newer glibcs (since 2.1.2 ? )
 dnl have a type called cookie_io_functions_t
-AC_TRY_COMPILE([
+    AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
 #define _GNU_SOURCE
 #include <stdio.h>
-], [cookie_io_functions_t cookie;], [have_cookie_io_functions_t=yes], [])
+    ]],
+      [[cookie_io_functions_t cookie;]]
+    )],
+    [have_cookie_io_functions_t=yes])
 
     if test "$have_cookie_io_functions_t" = "yes"; then
       cookie_io_functions_t=cookie_io_functions_t
       have_fopen_cookie=yes
 
 dnl even newer glibcs have a different seeker definition...
-AC_TRY_RUN([
+      AC_RUN_IFELSE([AC_LANG_SOURCE([[
 #define _GNU_SOURCE
+#include <stdlib.h>
 #include <stdio.h>
 
 struct cookiedata {
@@ -1794,22 +1800,22 @@ int main() {
   return 1;
 }
 
-], [
-  cookie_io_functions_use_off64_t=yes
-], [
-  cookie_io_functions_use_off64_t=no
-], [
-  cookie_io_functions_use_off64_t=no
-])
+      ]])],
+      [cookie_io_functions_use_off64_t=yes],
+      [cookie_io_functions_use_off64_t=no],
+      [cookie_io_functions_use_off64_t=no])
 
     else
 
 dnl older glibc versions (up to 2.1.2 ?)
 dnl call it _IO_cookie_io_functions_t
-AC_TRY_COMPILE([
+      AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
 #define _GNU_SOURCE
 #include <stdio.h>
-], [ _IO_cookie_io_functions_t cookie; ], [have_IO_cookie_io_functions_t=yes], [])
+      ]],
+        [[_IO_cookie_io_functions_t cookie;]]
+      )],
+      [have_IO_cookie_io_functions_t=yes])
       if test "$have_cookie_io_functions_t" = "yes" ; then
         cookie_io_functions_t=_IO_cookie_io_functions_t
         have_fopen_cookie=yes
@@ -1877,18 +1883,21 @@ AC_DEFUN([PHP_CHECK_FRAMEWORK], [
 dnl
 dnl PHP_CHECK_FUNC_LIB(func, libs)
 dnl
-dnl This macro checks whether 'func' or '__func' exists
-dnl in the specified library.
-dnl Defines HAVE_func and HAVE_library if found and adds the library to LIBS.
-dnl This should be called in the ACTION-IF-NOT-FOUND part of PHP_CHECK_FUNC
-dnl
+dnl This macro checks whether 'func' or '__func' exists in the specified
+dnl library. Defines HAVE_func and HAVE_library if found and adds the library to
+dnl LIBS. This should be called in the ACTION-IF-NOT-FOUND part of
+dnl PHP_CHECK_FUNC.
 dnl
 dnl autoconf undefines the builtin "shift" :-(
-dnl If possible, we use the builtin shift anyway, otherwise we use
-dnl the ubercool definition I have tested so far with FreeBSD/GNU m4
+dnl If possible, we use the builtin shift anyway, otherwise we use the ubercool
+dnl definition that has been tested so far with FreeBSD/GNU m4.
+dnl
 ifdef([builtin],[builtin(define, phpshift, [builtin(shift, $@)])],[
 define([phpshift],[ifelse(index([$@],[,]),-1,,[substr([$@],incr(index([$@],[,])))])])
 ])
+
+dnl
+dnl PHP_CHECK_FUNC_LIB
 dnl
 AC_DEFUN([PHP_CHECK_FUNC_LIB],[
   ifelse($2,,:,[
@@ -1902,14 +1911,19 @@ AC_DEFUN([PHP_CHECK_FUNC_LIB],[
   if test "$found" = "yes"; then
     ac_libs=$LIBS
     LIBS="$LIBS -l$2"
-    AC_TRY_RUN([main() { return (0); }],[found=yes],[found=no],[found=no])
+    AC_RUN_IFELSE([AC_LANG_PROGRAM()],[found=yes],[found=no],[
+      dnl Cross compilation.
+      found=yes
+    ])
     LIBS=$ac_libs
   fi
 
   if test "$found" = "yes"; then
     PHP_ADD_LIBRARY($2)
-    PHP_DEF_HAVE($1)
-    PHP_DEF_HAVE(lib$2)
+    AC_DEFINE_UNQUOTED(AS_TR_CPP([HAVE_$1]), [1],
+      [Define to 1 if you have the '$1' function.])
+    AC_DEFINE_UNQUOTED(AS_TR_CPP([HAVE_LIB$2]), [1],
+      [Define to 1 if you have the '$2' library (-l$2).])
     ac_cv_func_$1=yes
   else
     PHP_CHECK_FUNC_LIB($1,phpshift(phpshift($@)))
@@ -1920,9 +1934,9 @@ AC_DEFUN([PHP_CHECK_FUNC_LIB],[
 dnl
 dnl PHP_CHECK_FUNC(func, ...)
 dnl
-dnl This macro checks whether 'func' or '__func' exists
-dnl in the default libraries and as a fall back in the specified library.
-dnl Defines HAVE_func and HAVE_library if found and adds the library to LIBS.
+dnl This macro checks whether 'func' or '__func' exists in the default libraries
+dnl and as a fall back in the specified library. Defines HAVE_func and
+dnl HAVE_library if found and adds the library to LIBS.
 dnl
 AC_DEFUN([PHP_CHECK_FUNC],[
   unset ac_cv_func_$1
@@ -1932,8 +1946,9 @@ AC_DEFUN([PHP_CHECK_FUNC],[
   AC_CHECK_FUNC($1, [found=yes],[ AC_CHECK_FUNC(__$1,[found=yes],[found=no]) ])
 
   case $found in
-  yes[)]
-    PHP_DEF_HAVE($1)
+  yes[)] 
+    AC_DEFINE_UNQUOTED(AS_TR_CPP([HAVE_$1]), [1],
+      [Define to 1 if you have the '$1' function.])
     ac_cv_func_$1=yes
   ;;
   ifelse($#,1,,[
@@ -1950,21 +1965,19 @@ dnl
 AC_DEFUN([PHP_TEST_BUILD], [
   old_LIBS=$LIBS
   LIBS="$4 $LIBS"
-  AC_TRY_RUN([
+  AC_RUN_IFELSE([AC_LANG_SOURCE([
     $5
-    char $1();
-    int main() {
+    char $1(void);
+    int main(void) {
       $1();
       return 0;
     }
-  ], [
+  ])], [
     LIBS=$old_LIBS
     $2
   ],[
     LIBS=$old_LIBS
     $3
-  ],[
-    LIBS=$old_LIBS
   ])
 ])
 
@@ -2027,8 +2040,7 @@ AC_DEFUN([PHP_C_BIGENDIAN],
 [AC_CACHE_CHECK([whether byte ordering is bigendian], ac_cv_c_bigendian_php,
  [
   ac_cv_c_bigendian_php=unknown
-  AC_TRY_RUN(
-  [
+  AC_RUN_IFELSE([AC_LANG_SOURCE([[
 int main(void)
 {
   short one = 1;
@@ -2040,7 +2052,13 @@ int main(void)
     return(1);
   }
 }
-  ], [ac_cv_c_bigendian_php=yes], [ac_cv_c_bigendian_php=no], [ac_cv_c_bigendian_php=unknown])
+  ]])], [
+  ac_cv_c_bigendian_php=yes
+  ], [
+  ac_cv_c_bigendian_php=no
+  ], [
+  ac_cv_c_bigendian_php=unknown
+  ])
  ])
  if test $ac_cv_c_bigendian_php = yes; then
    AC_DEFINE(WORDS_BIGENDIAN, [], [Define if processor uses big-endian word])
@@ -2714,7 +2732,7 @@ uname -a:   `uname -a`
 
 X
     cat >conftest.$ac_ext <<X
-main()
+int main()
 {
   exit(0);
 }
@@ -2900,38 +2918,38 @@ AC_DEFUN([PHP_CRYPT_R_STYLE],
 [
   AC_CACHE_CHECK([which data struct is used by crypt_r], php_cv_crypt_r_style,[
     php_cv_crypt_r_style=none
-    AC_TRY_COMPILE([
+    AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
 #define _REENTRANT 1
 #include <crypt.h>
-],[
+    ]], [[
 CRYPTD buffer;
 crypt_r("passwd", "hash", &buffer);
-],
-php_cv_crypt_r_style=cryptd)
+    ]])],
+    [php_cv_crypt_r_style=cryptd])
 
     if test "$php_cv_crypt_r_style" = "none"; then
-      AC_TRY_COMPILE([
+      AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
 #define _REENTRANT 1
 #include <crypt.h>
-],[
+      ]], [[
 struct crypt_data buffer;
 crypt_r("passwd", "hash", &buffer);
-],
-php_cv_crypt_r_style=struct_crypt_data)
+      ]])],
+      [php_cv_crypt_r_style=struct_crypt_data])
     fi
 
     if test "$php_cv_crypt_r_style" = "none"; then
-      AC_TRY_COMPILE([
+      AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
 #define _REENTRANT 1
 #define _GNU_SOURCE
 #include <crypt.h>
-],[
+      ]], [[
 struct crypt_data buffer;
 crypt_r("passwd", "hash", &buffer);
-],
-php_cv_crypt_r_style=struct_crypt_data_gnu_source)
+      ]])],
+      [php_cv_crypt_r_style=struct_crypt_data_gnu_source])
     fi
-    ])
+  ])
 
   if test "$php_cv_crypt_r_style" = "cryptd"; then
     AC_DEFINE(CRYPT_R_CRYPTD, 1, [Define if crypt_r has uses CRYPTD])
@@ -2952,27 +2970,24 @@ dnl PHP_TEST_WRITE_STDOUT
 dnl
 AC_DEFUN([PHP_TEST_WRITE_STDOUT],[
   AC_CACHE_CHECK(whether writing to stdout works,ac_cv_write_stdout,[
-    AC_TRY_RUN([
+    AC_RUN_IFELSE([AC_LANG_SOURCE([[
 #ifdef HAVE_UNISTD_H
 #include <unistd.h>
 #endif
 
 #define TEXT "This is the test message -- "
 
-main()
+int main()
 {
   int n;
 
   n = write(1, TEXT, sizeof(TEXT)-1);
   return (!(n == sizeof(TEXT)-1));
 }
-    ],[
-      ac_cv_write_stdout=yes
-    ],[
-      ac_cv_write_stdout=no
-    ],[
-      ac_cv_write_stdout=no
-    ])
+    ]])],
+    [ac_cv_write_stdout=yes],
+    [ac_cv_write_stdout=no],
+    [ac_cv_write_stdout=no])
   ])
   if test "$ac_cv_write_stdout" = "yes"; then
     AC_DEFINE(PHP_WRITE_STDOUT, 1, [whether write(2) works])

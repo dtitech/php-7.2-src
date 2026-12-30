@@ -3,53 +3,73 @@ dnl $Id$ -*- autoconf -*-
 dnl
 dnl Check if flush should be called explicitly after buffered io
 dnl
-AC_CACHE_CHECK([whether flush should be called explicitly after a buffered io], ac_cv_flush_io,[
-AC_TRY_RUN( [
+AC_CACHE_CHECK([whether flush should be called explicitly after a buffered io],
+[php_cv_have_flush_io],
+[AC_RUN_IFELSE([AC_LANG_SOURCE([[
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
+#ifdef HAVE_UNISTD_H
 #include <unistd.h>
+#endif
+#include <string.h>
 
-int main(int argc, char **argv)
+int main(void)
 {
-	char *filename = tmpnam(NULL);
-	char buffer[64];
-	int result = 0;
+  char *filename = tmpnam(NULL);
+  char buffer[64];
+  int result = 0;
 
-	FILE *fp = fopen(filename, "wb");
-	if (NULL == fp)
-		return 0;
-	fputs("line 1\n", fp);
-	fputs("line 2\n", fp);
-	fclose(fp);
+  FILE *fp = fopen(filename, "wb");
+  if (NULL == fp) {
+    return 0;
+  }
 
-	fp = fopen(filename, "rb+");
-	if (NULL == fp)
-		return 0;
-	fgets(buffer, sizeof(buffer), fp);
-	fputs("line 3\n", fp);
-	rewind(fp);
-	fgets(buffer, sizeof(buffer), fp);
-	if (0 != strcmp(buffer, "line 1\n"))
-		result = 1;
-	fgets(buffer, sizeof(buffer), fp);
-	if (0 != strcmp(buffer, "line 3\n"))
-		result = 1;
-	fclose(fp);
-	unlink(filename);
+  fputs("line 1\n", fp);
+  fputs("line 2\n", fp);
+  fclose(fp);
 
-	exit(result);
+  fp = fopen(filename, "rb+");
+  if (NULL == fp) {
+    return 0;
+  }
+
+  if (fgets(buffer, sizeof(buffer), fp) == NULL) {
+    fclose(fp);
+    return 0;
+  }
+
+  fputs("line 3\n", fp);
+  rewind(fp);
+  if (fgets(buffer, sizeof(buffer), fp) == NULL) {
+    fclose(fp);
+    return 0;
+  }
+  
+  if (0 != strcmp(buffer, "line 1\n")) {
+    result = 1;
+  }
+  
+  if (fgets(buffer, sizeof(buffer), fp) == NULL) {
+    fclose(fp);
+    return 0;
+  }
+
+  if (0 != strcmp(buffer, "line 3\n")) {
+    result = 1;
+  }
+
+  fclose(fp);
+  unlink(filename);
+
+  return result;
 }
-],[
-  ac_cv_flush_io=no
-],[
-  ac_cv_flush_io=yes
-],[
-  ac_cv_flush_io=no
-])])
-if test "$ac_cv_flush_io" = "yes"; then
-  AC_DEFINE(HAVE_FLUSHIO, 1, [Define if flush should be called explicitly after a buffered io.])
-fi
+]])],
+[php_cv_have_flush_io=no],
+[php_cv_have_flush_io=yes],
+[php_cv_have_flush_io=no])])
+AS_VAR_IF([php_cv_have_flush_io], [yes],
+  [AC_DEFINE([HAVE_FLUSHIO], [1],
+    [Define to 1 if flush should be called explicitly after a buffered io.])])
 
 dnl
 dnl Check for crypt() capabilities
@@ -62,7 +82,8 @@ if test "$ac_cv_func_crypt" = "no"; then
 fi
 
 AC_CACHE_CHECK(for standard DES crypt, ac_cv_crypt_des,[
-  AC_TRY_RUN([
+AC_RUN_IFELSE([AC_LANG_SOURCE([[
+#include <stdlib.h>
 #include <string.h>
 
 #if HAVE_UNISTD_H
@@ -80,7 +101,8 @@ int main() {
 #else
 	return 1;
 #endif
-}],[
+}
+]])],[
   ac_cv_crypt_des=yes
 ],[
   ac_cv_crypt_des=no
@@ -89,7 +111,8 @@ int main() {
 ])])
 
 AC_CACHE_CHECK(for extended DES crypt, ac_cv_crypt_ext_des,[
-  AC_TRY_RUN([
+AC_RUN_IFELSE([AC_LANG_SOURCE([[
+#include <stdlib.h>
 #include <string.h>
 
 #if HAVE_UNISTD_H
@@ -107,7 +130,8 @@ int main() {
 #else
 	return 1;
 #endif
-}],[
+}
+]])],[
   ac_cv_crypt_ext_des=yes
 ],[
   ac_cv_crypt_ext_des=no
@@ -116,7 +140,8 @@ int main() {
 ])])
 
 AC_CACHE_CHECK(for MD5 crypt, ac_cv_crypt_md5,[
-AC_TRY_RUN([
+AC_RUN_IFELSE([AC_LANG_SOURCE([[
+#include <stdlib.h>
 #include <string.h>
 
 #if HAVE_UNISTD_H
@@ -144,7 +169,8 @@ int main() {
 #else
 	return 1;
 #endif
-}],[
+}
+]])],[
   ac_cv_crypt_md5=yes
 ],[
   ac_cv_crypt_md5=no
@@ -153,7 +179,8 @@ int main() {
 ])])
 
 AC_CACHE_CHECK(for Blowfish crypt, ac_cv_crypt_blowfish,[
-AC_TRY_RUN([
+AC_RUN_IFELSE([AC_LANG_SOURCE([[
+#include <stdlib.h>
 #include <string.h>
 
 #if HAVE_UNISTD_H
@@ -178,7 +205,8 @@ int main() {
 #else
 	return 1;
 #endif
-}],[
+}
+]])],[
   ac_cv_crypt_blowfish=yes
 ],[
   ac_cv_crypt_blowfish=no
@@ -187,7 +215,8 @@ int main() {
 ])])
 
 AC_CACHE_CHECK(for SHA512 crypt, ac_cv_crypt_sha512,[
-AC_TRY_RUN([
+AC_RUN_IFELSE([AC_LANG_SOURCE([[
+#include <stdlib.h>
 #include <string.h>
 
 #if HAVE_UNISTD_H
@@ -211,7 +240,8 @@ int main() {
 #else
 	return 1;
 #endif
-}],[
+}
+]])],[
   ac_cv_crypt_sha512=yes
 ],[
   ac_cv_crypt_sha512=no
@@ -220,7 +250,8 @@ int main() {
 ])])
 
 AC_CACHE_CHECK(for SHA256 crypt, ac_cv_crypt_sha256,[
-AC_TRY_RUN([
+AC_RUN_IFELSE([AC_LANG_SOURCE([[
+#include <stdlib.h>
 #include <string.h>
 
 #if HAVE_UNISTD_H
@@ -244,7 +275,8 @@ int main() {
 #else
 	return 1;
 #endif
-}],[
+}
+]])],[
   ac_cv_crypt_sha256=yes
 ],[
   ac_cv_crypt_sha256=no
@@ -262,10 +294,9 @@ if test "$ac_cv_crypt_blowfish" = "no" || test "$ac_cv_crypt_des" = "no" || test
   dnl Check for __alignof__ support in the compiler
   dnl
   AC_CACHE_CHECK(whether the compiler supports __alignof__, ac_cv_alignof_exists,[
-  AC_TRY_COMPILE([
-  ],[
+  AC_COMPILE_IFELSE([AC_LANG_PROGRAM([],[[
     int align = __alignof__(int);
-  ],[
+  ]])],[
     ac_cv_alignof_exists=yes
   ],[
     ac_cv_alignof_exists=no
@@ -281,21 +312,20 @@ else
   AC_DEFINE_UNQUOTED(PHP_USE_PHP_CRYPT_R, 0, [Whether PHP has to use its own crypt_r for blowfish, des and ext des])
 fi
 
-dnl
-dnl Check for __attribute__ ((__aligned__)) support in the compiler
-dnl
-AC_CACHE_CHECK(whether the compiler supports aligned attribute, ac_cv_attribute_aligned,[
-AC_TRY_COMPILE([
-],[
-  unsigned char test[32] __attribute__ ((__aligned__ (__alignof__ (int))));
-],[
-  ac_cv_attribute_aligned=yes
-],[
-  ac_cv_attribute_aligned=no
-])])
-if test "$ac_cv_attribute_aligned" = "yes"; then
-  AC_DEFINE([HAVE_ATTRIBUTE_ALIGNED], 1, [whether the compiler supports __attribute__ ((__aligned__))])
-fi
+  dnl 
+  dnl Check for __attribute__ ((__aligned__)) support in the compiler
+  dnl
+  AC_CACHE_CHECK(whether the compiler supports aligned attribute, ac_cv_attribute_aligned,[
+  AC_COMPILE_IFELSE([AC_LANG_PROGRAM([],[[
+    unsigned char test[32] __attribute__ ((__aligned__ (__alignof__ (int))));
+  ]])],[
+    ac_cv_attribute_aligned=yes
+  ],[
+    ac_cv_attribute_aligned=no
+  ])])
+  if test "$ac_cv_attribute_aligned" = "yes"; then
+    AC_DEFINE([HAVE_ATTRIBUTE_ALIGNED], 1, [whether the compiler supports __attribute__ ((__aligned__))])
+  fi
 
 dnl
 dnl Check for available functions
@@ -369,16 +399,16 @@ dnl
 dnl Check for strptime()
 dnl
 AC_CACHE_CHECK(whether strptime() declaration fails, ac_cv_strptime_decl_fails,[
-AC_TRY_COMPILE([
+AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
 #include <time.h>
-],[
+
 #ifndef HAVE_STRPTIME
 #error no strptime() on this platform
 #else
 /* use invalid strptime() declaration to see if it fails to compile */
 int strptime(const char *s, const char *format, struct tm *tm);
 #endif
-],[
+]],[])],[
   ac_cv_strptime_decl_fails=no
 ],[
   ac_cv_strptime_decl_fails=yes
@@ -398,13 +428,13 @@ AC_CHECK_FUNCS([mbrlen mbsinit],,,[
 #endif
 ])
 AC_CACHE_CHECK([for mbstate_t], [ac_cv_type_mbstate_t],[
-AC_TRY_COMPILE([
+AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[
 #ifdef HAVE_WCHAR_H
 # include <wchar.h>
 #endif
-],[
+]],[[
 mbstate_t a;
-],[
+]])],[
   ac_cv_type_mbstate_t=yes
 ],[
   ac_cv_type_mbstate_t=no
